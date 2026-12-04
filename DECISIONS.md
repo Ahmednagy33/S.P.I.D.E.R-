@@ -1,0 +1,13 @@
+# Decision log
+
+- **D1 (Language)**: Conflict between `design.md` (English/Arabic) and `plan1.md`/`agent.md` (English-only, LTR). Resolved per `agent.md` §1 (`plan1.md` > `design.md`): strictly English-only LTR across backend, reports, prompts, and React UI.
+- **D2 (Queue & Durability)**: PostgreSQL is the durable source of truth for jobs, leases (`FOR UPDATE SKIP LOCKED`), monotonic event replay, and state transitions; Redis is packaged in Compose for optional wake-up signaling.
+- **D3 (Worker & Admission)**: Minimal lease-based worker (`app/worker.py`) with background lease heartbeats, bounded child-PGID/container termination on cancel, 1 global active assessment default, and 1 active assessment per user.
+- **D4 (HTTPX Recon)**: `httpx_probe` uses Python `httpx` with manual hop-by-hop redirect validation, DNS resolution checks, and cross-origin auth-header stripping.
+- **D5 (Fingerprinting)**: Built-in Wappalyzer-style signature matcher sets `version_proven=True` only when a concrete version token is extracted; unproven versions can never confirm `vulnerable_components` findings.
+- **D6 (Egress & Sandbox)**: `app/egress.py` resolves and pins target IPs to close DNS-rebinding TOCTOU windows and enforces request budgets; `app/sandbox.py` runs registered CLI templates on `--internal` Docker networks (`--network none` + `:ro` mount for SAST).
+- **D7 (Katana Digest)**: Katana container image pinned by immutable digest `sha256:5ef26e3fe506130acd818f098e63c4b295b399af501df29a9509d5c872b5e456`.
+- **D8 (CVSS & Verifiers)**: CVSS 4.0 vectors parsed and scored deterministically via `cvss.CVSS4`; `Confirmed` status requires two independent capability captures plus a negative control (and browser execution proof for XSS).
+- **D9 (SAST AST & Correlation)**: `tree-sitter` parses Python, JavaScript, and PHP natively in-process on isolated non-executable extracted archives to extract both dangerous call sinks and route-to-handler mappings used by `app/correlator.py`.
+- **D10 (RAG & Runtime Agents)**: Curated OWASP Cheat Sheet + MITRE CWE corpus (`app/rag.py`) supports persistent ChromaDB + Ollama/Nomic vector similarity when online and deterministic taxonomy-weighted lexical retrieval when offline; LangGraph (`app/workflows/runner.py`) enforces the 100-call / 20-reserved LLM budget, persists compact stage checkpoints in `Run.checkpoint`, tracks `Hypothesis` revisits (`MAX_TESTING_REVISITS=3`), and rejects prompt-injected or hallucinated IDs.
+- **D11 (Immutable Config vs Runtime Context)**: Transient ORM references (`ScanIdentity`, `Asset` lists, ephemeral SSRF tokens) are passed via in-memory `runtime_ctx` in `tools.execute()` so `Assessment.config` remains strictly immutable in PostgreSQL.

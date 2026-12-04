@@ -1,0 +1,15 @@
+.env
+__pycache__/
+.venv/
+node_modules/
+.pytest_cache/
+
+LOCAL_LOGIN.txt
+
+local-data/
+reports/
+
+frontend/dist/
+frontend/tsconfig.tsbuildinfo
+backend/build/
+backend/*.egg-info/

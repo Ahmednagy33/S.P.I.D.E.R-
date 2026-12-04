@@ -1,0 +1,17 @@
+id: spider-verbose-sql-errors
+info:
+  name: SQL parser error disclosure
+  author: spider
+  severity: low
+  description: A quote causes a SQL parser diagnostic; this does not prove SQL execution.
+http:
+  - method: GET
+    path:
+      - '{{BaseURL}}'
+    matchers:
+      - type: word
+        words:
+          - 'sqlite3.OperationalError'
+          - 'SQLITE_ERROR'
+          - 'SequelizeDatabaseError'
+        condition: or

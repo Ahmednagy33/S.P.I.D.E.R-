@@ -1,0 +1,99 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: spider
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      POSTGRES_DB: spider
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U spider -d spider"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  migrate:
+    image: spider2-backend:local
+    build: ./backend
+    env_file: .env
+    environment:
+      INFERENCE_LOCK: /var/lib/spider/inference.lock
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+  redis:
+    image: redis:7
+    ports: ["127.0.0.1:6379:6379"]
+  api:
+    image: spider2-backend:local
+    build: ./backend
+    env_file: .env
+    environment:
+      INFERENCE_LOCK: /var/lib/spider/inference.lock
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: [spider_data:/var/lib/spider]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.worker
+    network_mode: host
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://spider:${POSTGRES_PASSWORD}@127.0.0.1:5432/spider
+      REDIS_URL: redis://127.0.0.1:6379/0
+      OLLAMA_URL: http://127.0.0.1:11434
+      EGRESS_PROXY: "true"
+      SCANNER_URL: http://127.0.0.1:8091
+      INFERENCE_LOCK: /var/lib/spider/inference.lock
+    command: ["python", "-m", "app.worker"]
+    volumes: [spider_data:/var/lib/spider]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  ops:
+    image: spider2-backend:local
+    build: ./backend
+    env_file: .env
+    environment:
+      INFERENCE_LOCK: /var/lib/spider/inference.lock
+    command: ["python", "-m", "app.ops"]
+    volumes: [spider_data:/var/lib/spider]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  scanners:
+    image: spider2-worker:latest
+    network_mode: host
+    restart: unless-stopped
+    command: ["uvicorn", "app.scanner_service:app", "--host", "127.0.0.1", "--port", "8091", "--no-access-log"]
+    environment:
+      SCANNER_API_KEY: ${SCANNER_API_KEY}
+    read_only: true
+    tmpfs: ["/tmp:rw,nosuid,nodev,size=256m,uid=1000,gid=1000"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 768m
+    pids_limit: 128
+  zap:
+    image: ghcr.io/zaproxy/zaproxy:2.16.1
+    network_mode: host
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/spider/zap-start.sh"]
+    env_file: .env
+    volumes: ["./docker/zap-start.sh:/spider/zap-start.sh:ro"]
+    tmpfs: ["/home/zap/.ZAP:rw,nosuid,nodev,size=256m,uid=1000,gid=1000"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1536m
+    pids_limit: 256
+  frontend:
+    build: ./frontend
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on: [api]
+volumes:
+  pgdata:
+  spider_data:

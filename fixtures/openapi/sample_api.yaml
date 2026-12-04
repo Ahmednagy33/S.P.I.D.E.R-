@@ -1,0 +1,29 @@
+openapi: 3.0.3
+info:
+  title: SPIDER Sample Target API
+  version: "1.0"
+servers:
+  - url: https://example.com/api
+  - url: https://out-of-scope.invalid/api
+paths:
+  /users:
+    get:
+      parameters:
+        - name: id
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User record
+  /orders/{orderId}:
+    get:
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Order detail

@@ -1,0 +1,21 @@
+id: spider-missing-csp
+info:
+  name: HTML response missing Content-Security-Policy
+  author: spider
+  severity: low
+http:
+  - method: GET
+    path:
+      - '{{BaseURL}}'
+    matchers-condition: and
+    matchers:
+      - type: word
+        part: header
+        words: ['text/html']
+      - type: word
+        part: header
+        words: ['content-security-policy:']
+        case-insensitive: true
+        negative: true
+      - type: status
+        status: [200]

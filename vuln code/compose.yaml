@@ -1,0 +1,21 @@
+services:
+  python:
+    build: ./python
+    ports: ["127.0.0.1:3101:8000"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+  node:
+    build: ./node
+    ports: ["127.0.0.1:3102:8000"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+  php:
+    build: ./php
+    ports: ["127.0.0.1:3103:8000"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
