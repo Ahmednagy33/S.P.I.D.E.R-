@@ -13,3 +13,9 @@ frontend/dist/
 frontend/tsconfig.tsbuildinfo
 backend/build/
 backend/*.egg-info/
+
+# Graphify generated output / caches
+graphify-out/
+.graphify/
+.graphify_*.json
+.graphify_python
