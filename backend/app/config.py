@@ -24,8 +24,8 @@ class Settings(BaseSettings):
     scanner_api_key: str = ""
     nuclei_templates: str = "/opt/spider-nuclei"
     egress_proxy: bool = False  # enable once tools run on this host; default off for tests
-    egress_max_requests: int = 2000
-    egress_min_interval_s: float = 0.05
+    egress_max_requests: int = 10000
+    egress_min_interval_s: float = 0.01
     sandbox_enabled: bool = False  # run katana/nmap in docker sandbox
     sandbox_network: str = "spider-egress"
     secret_key: str = "spider-dev-ephemeral-key-replace-in-prod-32b"
