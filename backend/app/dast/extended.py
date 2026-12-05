@@ -348,7 +348,6 @@ def check_nuclei(targets, timeout, ctx):
             tid = j.get("template-id", "unknown")
             if in_scope(matched, ctx.scope):
                 item = _item(f"nuclei:{tid}", matched, j.get("info", {}).get("name", tid))
-                item["location"]["probe"] = {"payload": matched, "observed": j.get("matcher-name") or j.get("info", {}).get("name", tid)}
                 items.append(item)
     return json.dumps({"capability": "nuclei", "items": items, "coverage_limits": ["Only the bundled, reviewed HTTP templates ran; this is not the complete Nuclei community template library."]})
 
@@ -364,7 +363,7 @@ def check_zap_active(targets, timeout, ctx):
     from ..recon.zap_client import scan
     items = []
     for al in scan(_pages(targets)[:3], timeout, ctx, active=True):
-        if al.get("risk") not in ("Medium", "High"):
+        if str(al.get("pluginId")) not in ("40012", "40018") or al.get("risk") not in ("Medium", "High"):
             continue
         item = _item(f"zap:{al.get('pluginId', '0')}", al["url"], al.get("alert", "ZAP alert"), param=al.get("param") or None)
         item["location"]["probe"] = {"payload": al.get("attack", ""), "observed": al.get("evidence") or al.get("description", "")}

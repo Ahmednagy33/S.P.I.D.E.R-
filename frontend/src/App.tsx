@@ -787,7 +787,7 @@ export function App() {
                           <pre>{i.location.probe.payload}</pre>
                           {i.location.probe.control_payload && <><small>Comparison / control payload</small><pre>{i.location.probe.control_payload}</pre></>}
                           <p>{i.location.probe.observed}</p>
-                        </div> : <p className="finding-meta">{["security_headers", "transport_security", "cookie_flags", "vulnerable_components"].includes(f.type) ? "No injection payload: verified by inspecting the response or connection." : "Payload was not recorded for this result. Run a new assessment to capture supported probes."}</p>}
+                        </div> : <p className="finding-meta">{["security_headers", "transport_security", "cookie_flags", "vulnerable_components", "nuclei_findings"].includes(f.type) ? "No injection payload: verified by inspecting the response or connection." : "Payload was not recorded for this result. Run a new assessment to capture supported probes."}</p>}
                         <details><summary>Technical evidence</summary>{i.evidence_ids.map((eid: string) => <button key={eid} className="secondary" onClick={() => handleViewEvidence(eid)}>View captured evidence</button>)}</details>
                       </details>)}
                       {f.remediation && <div className="finding-remediation"><strong>How to fix</strong><p>{f.remediation.summary}</p></div>}

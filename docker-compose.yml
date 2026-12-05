@@ -66,7 +66,10 @@ services:
       migrate:
         condition: service_completed_successfully
   scanners:
-    image: spider2-worker:latest
+    image: spider2-scanners:latest
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.scanners
     network_mode: host
     restart: unless-stopped
     command: ["uvicorn", "app.scanner_service:app", "--host", "127.0.0.1", "--port", "8091", "--no-access-log"]
@@ -79,6 +82,8 @@ services:
     mem_limit: 768m
     pids_limit: 128
   zap:
+    environment:
+      _JAVA_OPTIONS: -Xmx1024m
     image: ghcr.io/zaproxy/zaproxy:2.16.1
     network_mode: host
     restart: unless-stopped

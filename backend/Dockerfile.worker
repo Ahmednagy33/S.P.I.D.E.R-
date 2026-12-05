@@ -2,10 +2,12 @@ FROM projectdiscovery/nuclei:v3.3.6 AS nuclei
 FROM spider2-backend:local
 USER root
 COPY --from=nuclei /usr/local/bin/nuclei /usr/local/bin/nuclei
-RUN pip install --no-cache-dir sqlmap==1.10.12 playwright==1.65.3 && playwright install --with-deps chromium
+RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir sqlmap==1.10.12 playwright==1.65.3 && playwright install --with-deps --only-shell chromium
 ENV PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright
 RUN mv /root/.cache/ms-playwright /opt/ms-playwright && chmod -R a+rX /opt/ms-playwright
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
+COPY --from=nuclei /lib/ld-musl-x86_64.so.1 /lib/ld-musl-x86_64.so.1
 COPY scanners/templates /opt/spider-nuclei
 COPY app /srv/app
 USER app

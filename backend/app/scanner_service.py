@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from .config import settings
 from .scope import Scope, in_scope, validate_scope
-from .recon.base import run_cmd, ToolExecutionError
+from .recon.base import run_cmd, ToolExecutionError, ToolMissing
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -46,5 +46,5 @@ def scan(tool: str, request: ScanRequest, x_scanner_key: str = Header(default=''
             else:
                 args = nuclei_args(request.target, request.proxy)
             return {'output': run_cmd(args, request.timeout)}
-    except ToolExecutionError:
+    except (ToolExecutionError, ToolMissing):
         raise HTTPException(502, 'Scanner failed or exceeded its execution limit') from None

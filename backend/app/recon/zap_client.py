@@ -54,7 +54,7 @@ def session(ctx, timeout):
             try:
                 zap.call("core", "action", "newSession", overwrite="true")
                 zap.call("network", "action", "setHttpProxy", host=proxy.hostname, port=proxy.port)
-                for exclusion in zap.call("network", "view", "httpProxyExclusions").get("httpProxyExclusions", []):
+                for exclusion in zap.call("network", "view", "getHttpProxyExclusions").get("httpProxyExclusions", []):
                     if exclusion.get("enabled") in (True, "true"):
                         zap.call("network", "action", "setHttpProxyExclusionEnabled", host=exclusion["host"], enabled="false")
                 zap.call("network", "action", "setHttpProxyEnabled", enabled="true")

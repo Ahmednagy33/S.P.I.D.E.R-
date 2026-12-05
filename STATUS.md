@@ -66,8 +66,14 @@ Last updated: 2026-12-04.
 - Full immutable image rebuild remains outstanding; source changes are saved.
 
 ## Coverage audit — 2026-12-05
-- Runtime worker lacks Playwright, nuclei, sqlmap, ZAP CLI, katana and nmap. Existing sandbox images do not imply runnable host adapters.
+- Earlier audit: runtime worker lacked Playwright, nuclei, sqlmap, and a ZAP daemon. See the newer scanner integration section for the current state. Katana and Nmap still need separate sandbox/runtime verification.
 - First testing pass now includes every registered capability (permissions still enforced); AI may prioritize/revisit but cannot omit baseline categories.
 - Reflected XSS adapter explicitly records DOM/stored/POST limitations; no_indicator is not full XSS coverage.
 - Controlled ToolMissing identifiers now appear in coverage reasons; arbitrary error messages remain suppressed.
 - 16 targeted workflow/DAST/tool tests passed; worker updated and restarted with no active jobs. Browser DOM/stored XSS implementation and scanner installation remain outstanding.
+
+## Scanner integration — 2026-12-05
+- Added loopback ZAP 2.16.1 daemon with a random API key, fresh serialized sessions, a per-assessment egress proxy, scan completion polling, and a curated active policy (XSS/SQLi). ZAP callbacks are reconfigured to loopback at startup. Active findings include ZAP's actual `attack` field.
+- Added a private, authenticated Nuclei/SQLmap runner with a fixed tool allowlist, scope validation, resource limits, no host mounts, and explicit proxy routing. Nuclei 3.3.6 uses only the bundled reviewed templates and disables updates, external callbacks, and redirects. SQLmap 1.10.12 uses bounded BE proof and preserves the tested GET query and extracted payload. Failed processes and timeouts are coverage errors.
+- Live lab checks: ZAP identified reflected XSS on Flask `/echo` with an attack payload and zero active findings on `/safe`; Nuclei identified missing CSP on HTML `/echo` and zero on JSON `/safe`; SQLmap identified SQLi on `/search?q=Apple` with a payload and zero on parameterized `/safe?q=Apple`. Egress proxy request counts were nonzero for every scan. Tests: 61 backend tests passed after scanner changes; frontend build passed.
+- The local Ollama service is managed by `spider-ollama.service`, bound to `127.0.0.1:11434`; `.env` still selects the owner's Llama model. Browser-enabled worker image could not be completed because the Playwright wheel download stalled; the running worker has no Playwright. The required three scanner tools passed the integrated smoke test (6/6 cases, 111 scoped proxy requests). Browser-backed XSS coverage remains unavailable until that dependency is installed and verified.

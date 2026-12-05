@@ -2,7 +2,9 @@
 No external target arguments. Uses the real private scanner service and ZAP daemon.
 """
 import json
+import sys
 import time
+sys.path.insert(0, "/srv")
 from app.dast.extended import check_nuclei, check_sqlmap, check_zap_active, check_xss
 from app.egress import EgressProxy
 from app.scope import Scope
@@ -22,6 +24,8 @@ try:
         ('zap_safe_control', check_zap_active, 'http://127.0.0.1:3101/safe?q=Apple', False),
         ('browser_xss', check_xss, 'http://127.0.0.1:3101/echo?text=hello', True),
     ]
+    if "--tools-only" in sys.argv:
+        cases = [case for case in cases if case[0] != "browser_xss"]
     for name, adapter, url, expected in cases:
         started = time.monotonic()
         try:
