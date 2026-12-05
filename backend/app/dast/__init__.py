@@ -16,6 +16,10 @@ register(ToolDef("cap_components", "1", ("dast",), W, network=False), E.check_co
 register(ToolDef("cap_nuclei", "1", ("dast",), W, network=True, timeout_s=240), E.check_nuclei)
 register(ToolDef("cap_zap_active", "1", ("dast",), W, network=True, timeout_s=240), E.check_zap_active)
 register(ToolDef("cap_integrity", "1", ("dast",), W, network=True), E.check_integrity)
+register(ToolDef("cap_sensitive_paths", "1", ("dast",), W, network=True), E.check_sensitive_paths)
+register(ToolDef("cap_cmdi", "1", ("dast",), W, network=True), E.check_cmdi)
+register(ToolDef("cap_lfi", "1", ("dast",), W, network=True), E.check_lfi)
+register(ToolDef("cap_api_security", "1", ("dast",), W, network=True), E.check_api_security)
 
 # capability id -> (tool, finding type, title, CWE, OWASP Top 10 2021, CVSS 4.0 vector)
 V = "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:{ui}/VC:{c}/VI:{i}/VA:N/SC:N/SI:N/SA:N"
@@ -44,6 +48,14 @@ CAPS = {
                    "A05:2021", V.format(ui="N", c="L", i="L")),
     "integrity": ("cap_integrity", "subresource_integrity", "External script missing Subresource Integrity",
                   "CWE-353", "A08:2021", V.format(ui="P", c="L", i="L")),
+    "sensitive_paths": ("cap_sensitive_paths", "sensitive_exposure", "Sensitive directory or telemetry endpoint exposed",
+                        "CWE-538", "A05:2021", V.format(ui="N", c="L", i="N")),
+    "cmdi": ("cap_cmdi", "command_injection", "OS Command Injection", "CWE-78",
+             "A03:2021", V.format(ui="N", c="H", i="H")),
+    "lfi": ("cap_lfi", "path_traversal", "Path Traversal / Local File Inclusion", "CWE-22",
+            "A01:2021", V.format(ui="N", c="H", i="N")),
+    "api_security": ("cap_api_security", "api_mass_assignment", "API Mass Assignment / CORS Misconfiguration", "CWE-915",
+                     "A01:2021", V.format(ui="N", c="H", i="H")),
 }
 
 # Categories that cannot be exhaustively verified externally -> honest explicit coverage matrix

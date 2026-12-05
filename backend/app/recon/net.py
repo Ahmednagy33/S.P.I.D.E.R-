@@ -8,8 +8,8 @@ MAX_REDIRECTS = 5
 _client_factory = lambda proxy=None: httpx.Client(follow_redirects=False, verify=True, proxy=proxy)  # tests override
 
 
-def safe_get(url, scope, timeout=10, max_bytes=2_000_000, proxy=None):
-    r = safe_request(url, scope, timeout, max_bytes, proxy)
+def safe_get(url, scope, timeout=10, max_bytes=2_000_000, proxy=None, extra_headers: dict | None = None):
+    r = safe_request(url, scope, timeout, max_bytes, proxy, extra_headers=extra_headers)
     return r["status"], r["headers"], r["body"], r["url"]
 
 

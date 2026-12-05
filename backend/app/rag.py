@@ -5,9 +5,11 @@
 - All retrieved chunks are treated strictly as non-executable untrusted reference material.
 """
 import hashlib
+import json
 import math
 import re
 from dataclasses import dataclass
+from pathlib import Path
 
 from .config import settings
 from .llm import ModelUnavailable, OllamaProvider
@@ -124,7 +126,127 @@ BUNDLED_CORPUS: list[KnowledgeChunk] = [
         "Pin dependency versions in lockfiles, upgrade packages affected by verified CVEs, and remove "
         "unused transitive packages.",
     ),
+    KnowledgeChunk(
+        "owasp-exposure-01", "OWASP File & Directory Exposure Prevention (CWE-538)", "CWE-538", "A05:2021",
+        "https://cwe.mitre.org/data/definitions/538.html",
+        "MITRE-CWE-Terms", "remediation",
+        "Disable directory listing (autoindex/serve-index), remove backup/internal files from the web root, "
+        "and require authentication or internal network isolation for operational endpoints such as /metrics.",
+    ),
+    KnowledgeChunk(
+        "owasp-traversal-01", "OWASP Path Traversal Prevention (CWE-22)", "CWE-22", "A01:2021",
+        "https://owasp.org/www-community/attacks/Path_Traversal",
+        "CC-BY-SA-4.0", "remediation",
+        "Never pass user-supplied filenames directly to filesystem or include APIs. Normalize paths with "
+        "realpath/Path.resolve(), verify the resolved path stays inside the intended base directory, or use an allowlist.",
+    ),
 ]
+
+
+_EXT_DIR = Path(__file__).resolve().parents[2] / "knowledge_base" / "external"
+_EXT_CACHE: list[KnowledgeChunk] | None = None
+
+
+def _load_external_corpus() -> list[KnowledgeChunk]:
+    """Load TOP10 + CYBERNATIVE + curated NEW_DOOR entries from knowledge_base/external/ if present."""
+    global _EXT_CACHE
+    if _EXT_CACHE is not None:
+        return _EXT_CACHE
+    chunks: list[KnowledgeChunk] = []
+    ext_dir = _EXT_DIR if _EXT_DIR.is_dir() else Path("/srv/knowledge_base/external")
+    if not ext_dir.is_dir():
+        _EXT_CACHE = []
+        return _EXT_CACHE
+
+    # 1. OWASP Top 10 (2021 + 2025)
+    t10_path = ext_dir / "top10.json"
+    if t10_path.is_file():
+        try:
+            doc = json.loads(t10_path.read_text(encoding="utf-8"))
+            for lst in doc.get("lists", []):
+                lname = lst.get("list", "OWASP Top 10")
+                src = lst.get("source", "https://owasp.org/Top10/")
+                for cat in lst.get("categories", []):
+                    cid = cat.get("id", "")
+                    cwes = cat.get("typical_cwes") or []
+                    cwe_str = cwes[0] if cwes else ""
+                    content = f"{lname} {cid} ({cat.get('name', '')}): {cat.get('description', '')}"
+                    if cat.get("fixed_example"):
+                        content += f" Fix example: {cat['fixed_example'][:300]}"
+                    chunks.append(KnowledgeChunk(
+                        f"ext-top10-{cid}", f"{lname} - {cid} {cat.get('name', '')}",
+                        cwe_str, cid, src, "CC-BY-SA-4.0", "remediation", content[:900],
+                    ))
+        except Exception:  # noqa: BLE001
+            pass
+
+    # 2. CYBERNATIVE code vulnerability/fix pairs (focus on web & app languages)
+    web_langs = {"python", "javascript", "typescript", "php", "java", "go", "ruby", "sql"}
+    cn_count = 0
+    for p in sorted(ext_dir.glob("cybernative_*.jsonl")):
+        if cn_count >= 250:
+            break
+        try:
+            with p.open(encoding="utf-8") as f:
+                for line in f:
+                    if cn_count >= 250:
+                        break
+                    row = json.loads(line)
+                    lang = (row.get("language") or "").lower()
+                    if lang not in web_langs:
+                        continue
+                    rid = row.get("id", f"cn-{cn_count}")
+                    cwe = row.get("cwe") or ""
+                    owasp = (row.get("owasp") or "").split(" ")[0]
+                    content = f"[{lang}] {row.get('description', '')} Secure pattern: {row.get('fixed_code', '')[:350]}"
+                    chunks.append(KnowledgeChunk(
+                        f"ext-cn-{rid}", f"CyberNative {lang} guidance ({rid})",
+                        cwe, owasp, "https://github.com/Mahdy0000/SPIDER/tree/main/dataset",
+                        "Dataset-Reference", "remediation", content[:900],
+                    ))
+                    cn_count += 1
+        except Exception:  # noqa: BLE001
+            continue
+
+    _EXT_CACHE = chunks
+    return _EXT_CACHE
+
+
+def search_new_door_cves(query: str, cwe: str | None = None, limit: int = 2) -> list[KnowledgeChunk]:
+    """Stream-search NEW_DOOR CVE JSONL files without loading all 180MB into RAM."""
+    ext_dir = _EXT_DIR if _EXT_DIR.is_dir() else Path("/srv/knowledge_base/external")
+    if not ext_dir.is_dir():
+        return []
+    q_words = [w for w in re.findall(r"[a-z0-9]{4,}", query.lower()) if w not in ("with", "from", "that", "this")][:4]
+    hits: list[KnowledgeChunk] = []
+    for p in sorted(ext_dir.glob("new_door_*.jsonl")):
+        try:
+            with p.open(encoding="utf-8") as f:
+                for idx, line in enumerate(f):
+                    if idx > 4000:  # bounded per-shard scan for sub-second latency
+                        break
+                    if cwe and cwe not in line:
+                        continue
+                    row = json.loads(line)
+                    if row.get("status") == "Rejected":
+                        continue
+                    desc = row.get("description", "")
+                    if q_words and not any(w in desc.lower() for w in q_words):
+                        continue
+                    cwes = row.get("cwe") or []
+                    cwe_val = cwes[0] if cwes else (cwe or "")
+                    cve_id = row.get("cve", row.get("id", "CVE"))
+                    hits.append(KnowledgeChunk(
+                        f"ext-nd-{cve_id}", f"{cve_id} ({cwe_val})", cwe_val,
+                        str(row.get("owasp", "")).split(" ")[0],
+                        f"https://nvd.nist.gov/vuln/detail/{cve_id}",
+                        "NVD-Public", "analysis", desc[:700],
+                    ))
+                    if len(hits) >= limit:
+                        return hits
+        except Exception:  # noqa: BLE001
+            continue
+    return hits
 
 
 def corpus_hash() -> str:
@@ -174,11 +296,12 @@ def _chroma_query(query_vec: list[float], provider: OllamaProvider, cwe: str | N
 def retrieve(query: str, cwe: str | None = None, owasp: str | None = None,
              top_k: int = 4, provider: OllamaProvider | None = None) -> list[KnowledgeChunk]:
     """Retrieve top_k relevant chunks via ChromaDB/Ollama vector similarity (with lexical fallback)."""
-    pool = BUNDLED_CORPUS
+    pool = BUNDLED_CORPUS + _load_external_corpus()
     if cwe:
         exact = [c for c in pool if c.cwe == cwe]
         if exact:
             pool = exact + [c for c in pool if c.cwe != cwe]
+    pool = pool[:120]  # bound embedding batch size for local CPU/GPU latency
 
     # Try vector similarity through ChromaDB (if installed) or direct Ollama embeddings when online
     if provider is not None:
@@ -187,7 +310,7 @@ def retrieve(query: str, cwe: str | None = None, owasp: str | None = None,
             chroma_hits = _chroma_query(q_vecs[0], provider, cwe, top_k)
             if chroma_hits:
                 return chroma_hits
-            vecs = provider.embed([query] + [c.content for c in pool], deadline_s=15)
+            vecs = provider.embed([query] + [c.content for c in pool], deadline_s=25)
             q_vec, doc_vecs = vecs[0], vecs[1:]
             scored = sorted(
                 zip(pool, doc_vecs),
@@ -211,4 +334,7 @@ def retrieve(query: str, cwe: str | None = None, owasp: str | None = None,
         if score > 0:
             scored_lex.append((score, c))
     scored_lex.sort(key=lambda x: -x[0])
-    return [c for _, c in scored_lex[:top_k]]
+    out = [c for _, c in scored_lex[:top_k]]
+    if len(out) < top_k and cwe:
+        out.extend(search_new_door_cves(query, cwe=cwe, limit=top_k - len(out)))
+    return out[:top_k]

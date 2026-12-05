@@ -32,7 +32,7 @@ services:
     environment:
       INFERENCE_LOCK: /var/lib/spider/inference.lock
     ports: ["127.0.0.1:8000:8000"]
-    volumes: [spider_data:/var/lib/spider]
+    volumes: [spider_data:/var/lib/spider, "./knowledge_base:/srv/knowledge_base:ro"]
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -50,7 +50,7 @@ services:
       SCANNER_URL: http://127.0.0.1:8091
       INFERENCE_LOCK: /var/lib/spider/inference.lock
     command: ["python", "-m", "app.worker"]
-    volumes: [spider_data:/var/lib/spider]
+    volumes: [spider_data:/var/lib/spider, "./knowledge_base:/srv/knowledge_base:ro"]
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -61,7 +61,7 @@ services:
     environment:
       INFERENCE_LOCK: /var/lib/spider/inference.lock
     command: ["python", "-m", "app.ops"]
-    volumes: [spider_data:/var/lib/spider]
+    volumes: [spider_data:/var/lib/spider, "./knowledge_base:/srv/knowledge_base:ro"]
     depends_on:
       migrate:
         condition: service_completed_successfully

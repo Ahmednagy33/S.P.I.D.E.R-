@@ -11,7 +11,17 @@ from bs4 import BeautifulSoup
 
 from ..config import settings
 from ..scope import in_scope, normalize_origin
+from ..sessions import headers_for_url
 from .base import ToolMissing, obs, pack, run_cmd
+
+
+def _auth_headers_for(ctx, url: str) -> dict[str, str]:
+    identities = (getattr(ctx, "config", None) or {}).get("_identities") or []
+    for ident in identities:
+        hdrs = headers_for_url(ident, url)
+        if hdrs:
+            return hdrs
+    return {}
 
 
 def _run(tool, args, timeout):
@@ -83,7 +93,11 @@ def playwright_crawl(targets, timeout, ctx, max_pages=10):
     blocked = 0
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True, proxy={"server": ctx.proxy} if ctx.proxy else None)
-        context = browser.new_context(ignore_https_errors=False, accept_downloads=False)
+        auth_hdrs = _auth_headers_for(ctx, targets[0]) if targets else {}
+        ctx_kwargs = {"ignore_https_errors": False, "accept_downloads": False}
+        if auth_hdrs:
+            ctx_kwargs["extra_http_headers"] = auth_hdrs
+        context = browser.new_context(**ctx_kwargs)
 
         def gate(route):  # every request incl. subrequests is scope-checked
             nonlocal blocked
@@ -150,16 +164,27 @@ def extract_js_routes(js_text: str, origin_base: str, ctx) -> list[dict]:
 
 def bs4_static(targets, timeout, ctx):
     out = []
-    for t in targets:
+    queue = list(targets)
+    visited = set()
+    max_pages = 15
+    while queue and len(visited) < max_pages:
+        t = queue.pop(0)
+        if t in visited or not _keep(t, ctx):
+            continue
+        visited.add(t)
         try:
-            _, _, body, final = safe_get(t, ctx.scope, timeout, proxy=ctx.proxy)
+            _, hdrs, body, final = safe_get(t, ctx.scope, timeout, proxy=ctx.proxy, extra_headers=_auth_headers_for(ctx, t))
             parsed = parse_html(body, final, ctx)
             out += parsed
+            if "text/html" in hdrs.get("content-type", ""):
+                for o in parsed:
+                    if o.get("attrs", {}).get("static") and o["url"] not in visited:
+                        queue.append(o["url"])
             # Inspect up to 5 same-origin JS bundles for SPA API routes
             scripts = [o["url"] for o in parsed if o.get("attrs", {}).get("script")][:5]
             for s_url in scripts:
                 try:
-                    _, _, js_body, _ = safe_get(s_url, ctx.scope, timeout, proxy=ctx.proxy)
+                    _, _, js_body, _ = safe_get(s_url, ctx.scope, timeout, proxy=ctx.proxy, extra_headers=_auth_headers_for(ctx, s_url))
                     out += extract_js_routes(js_body, final, ctx)
                 except (ValueError, httpx.HTTPError):
                     continue

@@ -19,3 +19,6 @@ graphify-out/
 .graphify/
 .graphify_*.json
 .graphify_python
+
+# Large external CVE shards (>20MB each); keep top10 + cybernative tracked if desired
+knowledge_base/external/new_door_*.jsonl

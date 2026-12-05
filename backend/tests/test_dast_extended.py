@@ -216,3 +216,42 @@ def test_sqli_payload_record_matches_sent_probe(monkeypatch):
     assert item['location']['probe']['payload'] in sent
     assert item['location']['probe']['control_payload'] in sent
     assert verify(doc, doc)[0].location['probe'] == item['location']['probe']
+
+
+def test_post_json_sqli_auth_bypass(monkeypatch):
+    monkeypatch.setattr(socket, "getaddrinfo", lambda h, p: [(2, 1, 6, "", ("93.184.216.34", 0))])
+
+    def handler(req):
+        if req.method == "POST" and req.url.path == "/rest/user/login":
+            body = json.loads(req.content.decode())
+            if "' OR 1=1--" in body.get("email", ""):
+                return httpx.Response(200, json={"authentication": {"token": "jwt.tok.sig"}})
+            return httpx.Response(401, text="Invalid email or password.")
+        return httpx.Response(200, text="<html>ok</html>")
+
+    monkeypatch.setattr(net, "_client_factory", lambda proxy=None: httpx.Client(transport=httpx.MockTransport(handler)))
+    ctx = ToolContext(Scope(origins=["https://example.com"]))
+    doc = json.loads(E.check_sqli(["https://example.com/"], 5, ctx))
+    bypass = [i for i in doc["items"] if i["key"] == "sqli:post_auth_bypass"]
+    assert len(bypass) == 1 and bypass[0]["sql_execution_proven"] is True
+    assert verify(doc, doc)[0].outcome == "confirmed"
+
+
+def test_sensitive_paths_with_spa_fallback_control(monkeypatch):
+    monkeypatch.setattr(socket, "getaddrinfo", lambda h, p: [(2, 1, 6, "", ("93.184.216.34", 0))])
+
+    def handler(req):
+        if req.url.path == "/ftp":
+            return httpx.Response(200, text="<html><title>listing directory /ftp</title></html>")
+        if req.url.path == "/metrics":
+            return httpx.Response(200, text="# HELP http_requests_total Total\nhttp_requests_total 1\n")
+        # SPA catch-all returns 200 index.html for unknown routes like /.env or /spider-404-ctrl-*
+        return httpx.Response(200, text="<!doctype html><html><body>SPA</body></html>")
+
+    monkeypatch.setattr(net, "_client_factory", lambda proxy=None: httpx.Client(transport=httpx.MockTransport(handler)))
+    ctx = ToolContext(Scope(origins=["https://example.com"]))
+    doc = json.loads(E.check_sensitive_paths(["https://example.com/"], 5, ctx))
+    keys = {i["key"] for i in doc["items"]}
+    assert keys == {"exposed:ftp", "exposed:metrics"}
+    assert all(v.outcome == "confirmed" for v in verify(doc, doc))
+

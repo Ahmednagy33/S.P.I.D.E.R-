@@ -87,10 +87,27 @@ def dast_stage(db: Session, a: Assessment, run: Run, job: Job,
     # Pass runtime read-only references via transient runtime_ctx (NEVER mutating immutable a.config)
     identities = list(db.scalars(select(ScanIdentity).where(ScanIdentity.assessment_id == a.id)))
     tech_assets = list(db.scalars(select(Asset).where(Asset.assessment_id == a.id, Asset.method == "TECH")))
+    all_http_assets = list(db.scalars(select(Asset).where(
+        Asset.assessment_id == a.id, Asset.origin.like("http%"), Asset.method.in_(("GET", "POST"))
+    ).limit(150)))
+    asset_params: dict[str, list[str]] = {}
+    form_targets: list[dict] = []
+    for x in all_http_assets:
+        if x.params:
+            base = f"{x.origin}{x.path}"
+            asset_params[base] = sorted(set(asset_params.get(base, [])) | set(x.params))
+            if x.method == "POST":
+                form_targets.append({"url": base, "method": "POST", "params": list(x.params)})
     secrets = known_secret_strings(db, a.id)
     ephemeral_tokens: list[str] = []
     orig_cfg = dict(a.config)
-    rt_ctx = {"_identities": identities, "_tech_assets": tech_assets, "_ephemeral_tokens": ephemeral_tokens}
+    rt_ctx = {
+        "_identities": identities,
+        "_tech_assets": tech_assets,
+        "_ephemeral_tokens": ephemeral_tokens,
+        "_asset_params": asset_params,
+        "_form_targets": form_targets,
+    }
 
     try:
         for cap_id in caps:

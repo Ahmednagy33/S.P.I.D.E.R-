@@ -158,3 +158,17 @@ pre {
 .finding-technical {margin-top:1rem;color:var(--muted)}
 .finding-technical summary {cursor:pointer}
 .finding-remediation {padding:1rem;background:#101d23;border-radius:8px}
+
+/* Chatbot UI & 2-File Result Cards */
+.chat-shell { display: flex; flex-direction: column; gap: 1rem; max-width: 820px; margin: 0 auto; }
+.chat-thread { display: flex; flex-direction: column; gap: 0.75rem; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; min-height: 360px; }
+.chat-msg { max-width: 85%; padding: 0.75rem 1rem; border-radius: 10px; line-height: 1.45; font-size: 0.95rem; }
+.chat-msg.bot { align-self: flex-start; background: #162235; border: 1px solid var(--border); color: var(--fg); }
+.chat-msg.user { align-self: flex-end; background: #103229; border: 1px solid var(--accent); color: #d1fae5; }
+.chat-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.5rem; }
+.chat-input-box { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; display: flex; flex-direction: column; gap: 0.65rem; }
+.file-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+.file-card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 0.9rem 1rem; display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; }
+.file-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.step-row { display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.5rem 0; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+.step-row:last-child { border-bottom: none; }

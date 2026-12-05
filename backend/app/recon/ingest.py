@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..lifecycle import emit
-from ..models_assess import Asset, Assessment, Evidence, Job, Run
+from ..models_assess import Asset, Assessment, Evidence, Job, Run, ScanIdentity
 from ..scope import Scope, in_scope, normalize_origin
 from ..tools import Outcome, execute
 from . import RECON_ORDER
@@ -72,6 +72,8 @@ def recon_stage(db: Session, a: Assessment, run: Run, job: Job) -> None:
 
 
 def _recon_tools(db, a, run, targets, proxy_url):
+    identities = list(db.scalars(select(ScanIdentity).where(ScanIdentity.assessment_id == a.id)))
+    rt_ctx = {"_identities": identities} if identities else None
     for tool in RECON_ORDER:
         tg = targets
         if tool == "openapi":
@@ -82,7 +84,7 @@ def _recon_tools(db, a, run, targets, proxy_url):
             from ..models_assess import Upload
             u = db.get(Upload, uuid.UUID(up))
             tg = [u.storage_path] if u and u.owner_id == a.owner_id and u.storage_path else []
-        r = execute(db, a, run.id, tool, "dast", tg, proxy=proxy_url)
+        r = execute(db, a, run.id, tool, "dast", tg, proxy=proxy_url, runtime_ctx=rt_ctx)
         n = ingest(db, a, tool, r.evidence_id) if r.evidence_id else 0
         emit(db, a.id, "recon_tool", {"tool": tool, "outcome": r.outcome.value, "reason": r.reason, "assets": n})
         db.commit()
